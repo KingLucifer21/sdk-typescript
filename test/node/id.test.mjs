@@ -196,6 +196,36 @@ test("the DNS presets pin network identities and require a live service", () => 
   );
 });
 
+test("profiles.idDevnet rejects relay or indexer URLs with credentials, query, fragment, or invalid protocol", () => {
+  const { profiles } = sdk;
+  const badUrls = [
+    "not a url",
+    "ftp://relay.example/api",
+    "https://user:pass@relay.example/api",
+    "https://user@relay.example/api",
+    "https://relay.example/api?x=1",
+    "https://relay.example/api?",
+    "https://relay.example/api#frag",
+    "https://relay.example/api#",
+  ];
+  for (const bad of badUrls) {
+    assert.throws(() => profiles.idDevnet({ relays: [bad] }), sdk.InvalidProfile, `relay: ${bad}`);
+    assert.throws(
+      () => profiles.idDevnet({ relays: ["https://relay.example/api"], indexer: bad }),
+      sdk.InvalidProfile,
+      `indexer: ${bad}`,
+    );
+  }
+  const clean = profiles.idDevnet({
+    relays: ["https://relay.example/api/"],
+    indexer: "https://relay.example/indexer/api/",
+  });
+  assert.deepEqual(clean.api, {
+    relays: ["https://relay.example/api"],
+    indexer: "https://relay.example/indexer/api",
+  });
+});
+
 // ---- the node API client ------------------------------------------------------------------
 
 const profile = (chain) =>
