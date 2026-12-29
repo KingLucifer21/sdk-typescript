@@ -209,13 +209,38 @@ test("profiles.idDevnet rejects relay or indexer URLs with credentials, query, f
     "https://relay.example/api#",
   ];
   for (const bad of badUrls) {
-    assert.throws(() => profiles.idDevnet({ relays: [bad] }), sdk.InvalidProfile, `relay: ${bad}`);
+    assert.throws(
+      () => profiles.idDevnet({ relays: [bad] }),
+      (error) => {
+        assert.ok(error instanceof sdk.InvalidProfile);
+        assert.equal(error.message.includes(bad), false);
+        assert.equal(JSON.stringify(error.details ?? {}).includes(bad), false);
+        return true;
+      },
+      `relay: ${bad}`,
+    );
     assert.throws(
       () => profiles.idDevnet({ relays: ["https://relay.example/api"], indexer: bad }),
-      sdk.InvalidProfile,
+      (error) => {
+        assert.ok(error instanceof sdk.InvalidProfile);
+        assert.equal(error.message.includes(bad), false);
+        assert.equal(JSON.stringify(error.details ?? {}).includes(bad), false);
+        return true;
+      },
       `indexer: ${bad}`,
     );
   }
+  assert.throws(
+    () => profiles.idDevnet({ relays: ["https://secretuser:secretpass@relay.example/api?tok=1#myfrag"] }),
+    (error) => {
+      assert.ok(error instanceof sdk.InvalidProfile);
+      const serialized = `${error.message} ${JSON.stringify(error.details ?? {})}`;
+      for (const secret of ["secretuser", "secretpass", "relay.example", "tok=1", "myfrag"]) {
+        assert.equal(serialized.includes(secret), false);
+      }
+      return true;
+    },
+  );
   const clean = profiles.idDevnet({
     relays: ["https://relay.example/api/"],
     indexer: "https://relay.example/indexer/api/",

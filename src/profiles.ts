@@ -103,16 +103,13 @@ function checkEndpointUrl(raw: string, kind: "relay" | "indexer"): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new InvalidProfile(`the ${kind} URL ${JSON.stringify(raw)} is not a URL`, { [kind]: raw });
+    throw new InvalidProfile(`a ${kind} URL is not a URL`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new InvalidProfile(`the ${kind} URL ${JSON.stringify(raw)} is not http or https`, { [kind]: raw });
+    throw new InvalidProfile(`a ${kind} URL must use http or https`);
   }
   if (url.username || url.password || url.search || url.hash || raw.includes("?") || raw.includes("#")) {
-    throw new InvalidProfile(
-      `the ${kind} URL ${JSON.stringify(raw)} cannot have credentials, a query or a fragment`,
-      { [kind]: raw },
-    );
+    throw new InvalidProfile(`a ${kind} URL cannot have credentials, a query or a fragment`);
   }
   // Route paths are appended to the endpoint URL, which includes the API base path.
   let end = raw.length;
