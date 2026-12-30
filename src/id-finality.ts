@@ -563,8 +563,10 @@ export async function waitFinal(relay: IdFinalityRelay, transaction: Hex, option
   const wait = options.block === undefined ? IdFinalityWait.start(transaction) : IdFinalityWait.inBlock(transaction, options.block);
   const deadline = timeout === undefined ? Number.POSITIVE_INFINITY : Date.now() + timeout;
 
-  // The events wake the sleep and are handed to the wait between two requests.
-  const notices: unknown[] = [];
+  // The events wake the sleep and are handed to the wait between two requests. Only the latest
+  // finalized block notice is needed, keeping memory and drain time O(1).
+  const NO_NOTICE = Symbol("no-notice");
+  let pendingNotice: unknown = NO_NOTICE;
   let wake: (() => void) | undefined;
   const woken = (): Promise<void> =>
     new Promise((resolve) => {
@@ -584,7 +586,7 @@ export async function waitFinal(relay: IdFinalityRelay, transaction: Hex, option
               return;
             }
             if (item.value.kind === "event" && item.value.name === "block.finalized") {
-              notices.push(item.value.data);
+              pendingNotice = item.value.data;
               wake?.();
             }
           }
@@ -596,7 +598,9 @@ export async function waitFinal(relay: IdFinalityRelay, transaction: Hex, option
     for (;;) {
       checkAborted(signal);
       let step = wait.next();
-      for (let notice = notices.shift(); notice !== undefined; notice = notices.shift()) {
+      if (pendingNotice !== NO_NOTICE) {
+        const notice = pendingNotice;
+        pendingNotice = NO_NOTICE;
         step = wait.finalizedBlock(notice);
       }
       if (step.next === "final") {
@@ -636,7 +640,7 @@ export async function waitFinal(relay: IdFinalityRelay, transaction: Hex, option
       // A first request goes at once; after each answer the host's pace applies, or the node's when it asked for more (up to a minute).
       const pause = Math.max(interval, Math.min((step.retryAfterSeconds ?? 0) * 1_000, MAX_RETRY_WAIT_MS));
       const remaining = deadline - Date.now();
-      if (notices.length === 0 && pause > 0) {
+      if (pendingNotice === NO_NOTICE && pause > 0) {
         await Promise.race([sleep(Math.min(pause, Math.max(remaining, 0)), signal), woken()]);
       }
     }

@@ -612,6 +612,21 @@ test("the overall deadline and an abort bind a request in flight, and a late ans
   await assert.rejects(aborting.relay.waitFinal(GENESIS_TX, { block: genesis, signal: before.signal }), (error) => error.name === "AbortError");
 });
 
+test("waitFinal keeps only the latest finalized notice and honours timeout under event flood", async () => {
+  const { relay } = await connect({ "/block/transaction": { file: "block-transaction.pending.answer.json" } });
+  async function* noisyEvents() {
+    for (let i = 1; i <= 50_000; i += 1) {
+      yield { kind: "event", id: String(i), name: "block.finalized", data: { index: i, hash: "00".repeat(32) } };
+      if (i % 5_000 === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+  }
+  const started = Date.now();
+  const res = await relay.waitFinal(TX, { block: tip, timeoutMs: 50, intervalMs: 10, events: noisyEvents() });
+  const elapsed = Date.now() - started;
+  assert.deepEqual([res.final, res.reason], [false, "timeout"]);
+  assert.ok(elapsed < 500, `expected prompt timeout, took ${elapsed} ms`);
+});
+
 test("the wait's state machine is exported for hosts with a transport of their own", async () => {
   const wait = id.IdFinalityWait.inBlock(GENESIS_TX, genesis);
   const session = new id.IdSession(profile(), "iceroot-devnet");
