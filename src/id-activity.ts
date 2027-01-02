@@ -556,7 +556,7 @@ export function detailOfView(typeName: string, bodyValue: unknown): IdOperationD
     case "swap": {
       const witness = list(b["offer_witness"], what).map((entry) => record(entry, what));
       const offerId = text(b["offer_id"], what);
-      if (offerId === "") {
+      if (!/^[0-9a-f]{64}$/.test(offerId)) {
         fail(what);
       }
       return {

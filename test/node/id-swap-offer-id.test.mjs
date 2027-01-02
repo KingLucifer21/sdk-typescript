@@ -31,6 +31,9 @@ test("readActivity rejects missing, empty, or non-string swap offer_id with BadR
       body.offer_id = "";
     },
     (body) => {
+      body.offer_id = "not-64-hex";
+    },
+    (body) => {
       body.offer_id = 123;
     },
     (body) => {
